@@ -1,6 +1,10 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import authRouter from "./routes/authRoutes.js";
+import { Request,Response,NextFunction } from "express";
+import productRouter from "./routes/productRoutes.js";
+import uploadRouter from "./routes/uploadRoutes.js";
 
 dotenv.config();
 
@@ -15,6 +19,20 @@ app.get("/", (_, res) => {
         message: "Backend Running 🚀",
     });
 });
+
+app.use("/api/auth",authRouter);
+app.use("/api/products",productRouter);
+app.use("/api/upload",uploadRouter);
+
+app.use((error:any, req:Request, res:Response, next:NextFunction)=>{
+    console.log(error)
+
+    return res.status(500).json({
+        message:error.message || "Internal server error"
+    })
+})
+
+
 const PORT = process.env.PORT || 4000;
 
 app.listen(PORT, () => {
