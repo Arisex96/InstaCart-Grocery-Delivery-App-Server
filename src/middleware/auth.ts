@@ -3,7 +3,7 @@ import prisma from "../config/prisma.js";
 import bcrypt from "bcrypt";
 import jwt,{JwtPayload} from "jsonwebtoken";
 
-export const auth = (req:Request,res:Response,next:NextFunction)=>{
+const auth = (req:Request,res:Response,next:NextFunction)=>{
     
     try{
         const authHeader = req.headers.authorization;
@@ -27,3 +27,5 @@ export const auth = (req:Request,res:Response,next:NextFunction)=>{
         })
     }
 }
+
+export default auth;

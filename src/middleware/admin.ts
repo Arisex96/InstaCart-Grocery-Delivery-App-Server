@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import prisma from "../config/prisma.js";
 import jwt from "jsonwebtoken";
 
-export const admin = async (
+const admin = async (
   req: Request,
   res: Response,
   next: NextFunction,
@@ -50,3 +50,5 @@ export const admin = async (
     });
   }
 };
+
+export default admin;
