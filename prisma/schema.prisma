@@ -65,7 +65,7 @@ model Order{
   deliveryFee Float? @default(0)
   tax Float? @default(0)
   total Float
-  status String @default("Placed")
+  status String @default("Placed") 
   statusHistory Json
   deliveryPartnerId String?
   deliveryPartner DeliveryPartner? @relation(fields:[deliveryPartnerId],references:[id],onDelete:SetNull)
@@ -79,11 +79,11 @@ model Order{
 model DeliveryPartner {
   id String @id @default(uuid())
   name String 
-  email String
+  email String @unique
   password String
-  phone String
+  phone String @unique
   avatar String? @default("")
-  vechicleType String? @default("bike")
+  vehicleType String? @default("bike")
   isActive Boolean? @default(true)
   orders Order[]
   createdAt DateTime @default(now())

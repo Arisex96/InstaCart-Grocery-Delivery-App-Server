@@ -5,10 +5,12 @@ import authRouter from "./routes/authRoutes.js";
 import { Request,Response,NextFunction } from "express";
 import productRouter from "./routes/productRoutes.js";
 import uploadRouter from "./routes/uploadRoutes.js";
-import orderRouter from "./routes/oderRoutes.js";
+import orderRouter from "./routes/orderRoutes.js";
 import addressRouter from "./routes/addressRoutes.js";
 import { serve } from "inngest/express";
 import { inngest, functions } from "./inngest/inngest.js";
+import adminRouter from "./routes/adminRoutes.js";
+import deliveryPartnerRouter from "./routes/deliveryPartnerRoute.js";
 
 dotenv.config();
 
@@ -29,6 +31,8 @@ app.use("/api/products",productRouter);
 app.use("/api/upload",uploadRouter);
 app.use("/api/orders",orderRouter);
 app.use("/api/addresses",addressRouter);
+app.use("/api/admin",adminRouter);
+app.use("/api/delivery",deliveryPartnerRouter);
 
 app.use("/api/inngest", serve({ client: inngest, functions }));
 

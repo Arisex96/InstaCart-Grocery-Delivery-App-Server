@@ -6,7 +6,8 @@
     "postinstall": "npx prisma generate",
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "seed": "tsx seed.ts"
   },
   "dependencies": {
     "@prisma/adapter-neon": "^7.9.1",
