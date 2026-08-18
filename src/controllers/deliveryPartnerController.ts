@@ -2,277 +2,195 @@ import { Request, Response } from "express";
 import prisma from "../config/prisma.js";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { asyncHandler, HttpError, ok } from "../utils/http.js";
+import {
+  ACTIVE_DELIVERY_STATUSES,
+  appendStatusHistory,
+  isTerminal,
+} from "../domain/constants.js";
+import { toJson } from "../utils/json.js";
 
-//Login Delivery Partner
-//POST /api/delivery/login
+const jwtSecret = (): string => {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error("JWT_SECRET is not configured");
+  return secret;
+};
 
-export const loginPartner = async (req: Request, res: Response) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ message: "All fields are required" });
-  }
-  const partner = await prisma.deliveryPartner.findUnique({
-    where: {
-      email: email.toLowerCase() as string,
-    },
+/**
+ * Every partner-scoped lookup goes through this, so an order is only ever
+ * visible to the partner it is assigned to. `getOrderDetails` previously
+ * filtered on `id` alone, which let any partner read any order — including the
+ * customer's name, email, phone, address and the delivery OTP.
+ */
+const findOwnOrder = async (orderId: string, partnerId: string) =>
+  prisma.order.findFirst({
+    where: { id: orderId, deliveryPartnerId: partnerId },
   });
-  if (!partner) {
-    return res.status(401).json({ message: "Invalid credentials" });
+
+// POST /api/delivery/login
+export const loginPartner = asyncHandler(async (req: Request, res: Response) => {
+  const { email, password } = req.body as { email: string; password: string };
+
+  const partner = await prisma.deliveryPartner.findUnique({ where: { email } });
+
+  if (!partner || !(await bcrypt.compare(password, partner.password))) {
+    throw new HttpError(401, "Invalid email or password", "INVALID_CREDENTIALS");
+  }
+  if (!partner.isActive) {
+    throw new HttpError(403, "This account has been deactivated", "PARTNER_INACTIVE");
   }
 
-  if (!partner.isActive) {
-    return res.status(403).json({ message: "Partner is not active" });
-  }
-  const isPasswordValid = await bcrypt.compare(password, partner.password);
-  if (!isPasswordValid) {
-    return res.status(401).json({ message: "Invalid credentials" });
-  }
-  const token = jwt.sign({ id: partner.id, role: "delivery" }, process.env.JWT_SECRET!, {
+  const token = jwt.sign({ id: partner.id, role: "delivery" }, jwtSecret(), {
     expiresIn: "30d",
   });
-  const { password: _, ...partnerData } = partner;
 
-  res.status(200).json({ token, partner: partnerData });
-};
+  const { password: _password, ...safePartner } = partner;
 
-//get all the orders assigned to any delivery partner
-//GET /api/delivery/my-deliveries
+  ok(res, { token, partner: safePartner });
+});
 
-export const getMyDeliveries = async (req: Request, res: Response) => {
-  const { status } = req.query;
-
-  const where: any = {
-    deliveryPartnerId: req.partner!.id,
-  };
-
-  if (status === "active") {
-    where.status = {
-      in: ["Assigned", "Packed", "Out for Delivery"],
-    };
-  } else if (status === "completed") {
-    where.status = {
-      in: ["Delivered", "Cancelled"],
-    };
-  }
+// GET /api/delivery/my-deliveries
+export const getMyDeliveries = asyncHandler(async (req: Request, res: Response) => {
+  const { status } = (req.validatedQuery ?? {}) as { status?: "active" | "completed" };
 
   const orders = await prisma.order.findMany({
-    where,
-    include: {
-      user: {
-        select: {
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  });
-
-  res.json({ orders });
-};
-
-//get single order details
-//GET /api/delivery/my-deliveries/:id
-
-export const getOrderDetails = async (req: Request, res: Response) => {
-  const { id } = req.params;
-
-  const order = await prisma.order.findUnique({
     where: {
-      id: id as string,
-    },
-    include: {
-      user: {
-        select: {
-          name: true,
-          email: true,
-          phone: true,
-        },
-      },
-    },
-  });
-
-  if (!order) {
-    return res.status(404).json({ message: "Order not found" });
-  }
-
-  res.json({ order });
-};
-
-//Cmplete delivery with OTP verification
-//PUT /api/delivery/my-deliveries/:id/complete
-
-export const completeDelivery = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { otp } = req.body;
-
-  const order = await prisma.order.findUnique({
-    where: {
-      id: id as string,
       deliveryPartnerId: req.partner!.id,
+      ...(status === "active"
+        ? { status: { in: [...ACTIVE_DELIVERY_STATUSES] } }
+        : status === "completed"
+          ? { status: { in: ["Delivered", "Cancelled"] } }
+          : {}),
+    },
+    include: {
+      user: { select: { id: true, name: true, email: true, phone: true } },
+    },
+    orderBy: { createdAt: "desc" },
+  });
+
+  ok(res, orders);
+});
+
+// GET /api/delivery/my-deliveries/:id
+export const getOrderDetails = asyncHandler(async (req: Request, res: Response) => {
+  const order = await prisma.order.findFirst({
+    where: { id: req.params.id as string, deliveryPartnerId: req.partner!.id },
+    include: {
+      user: { select: { id: true, name: true, email: true, phone: true } },
     },
   });
 
-  if (!order || order.status === "Cancelled" || order.status === "Delivered") {
-    return res
-      .status(404)
-      .json({ message: "Order not found or already completed/cancelled" });
+  if (!order) throw new HttpError(404, "Order not found", "ORDER_NOT_FOUND");
+
+  ok(res, order);
+});
+
+// PUT /api/delivery/my-deliveries/:id/status
+export const updateOrderStatus = asyncHandler(async (req: Request, res: Response) => {
+  const { status } = req.body as { status: "Packed" | "Out for Delivery" };
+
+  const order = await findOwnOrder(req.params.id as string, req.partner!.id);
+  if (!order) throw new HttpError(404, "Order not found", "ORDER_NOT_FOUND");
+  if (isTerminal(order.status)) {
+    throw new HttpError(409, `Order is already ${order.status}`, "ORDER_TERMINAL");
   }
 
-  if (order.deliveryOtp !== otp) {
-    return res.status(400).json({ message: "Invalid OTP" });
-  }
-
-  const history = (order.statusHistory as any[]) || [];
-  history.push({
-    status: "Delivered",
-    note: "Delivery completed successfully",
-    date: new Date().toISOString(),
+  const updated = await prisma.order.update({
+    where: { id: order.id },
+    data: {
+      status,
+      statusHistory: toJson(
+        appendStatusHistory(order.statusHistory, {
+          status,
+          note: `Order status updated to ${status} by delivery partner`,
+        }),
+      ),
+    },
   });
 
-  const updateOrder = await prisma.order.update({
-    where: {
-      id: id as string,
-    },
+  ok(res, updated);
+});
+
+// PUT /api/delivery/my-deliveries/:id/complete
+export const completeDelivery = asyncHandler(async (req: Request, res: Response) => {
+  const { otp } = req.body as { otp: string };
+
+  const order = await findOwnOrder(req.params.id as string, req.partner!.id);
+  if (!order) throw new HttpError(404, "Order not found", "ORDER_NOT_FOUND");
+  if (isTerminal(order.status)) {
+    throw new HttpError(409, `Order is already ${order.status}`, "ORDER_TERMINAL");
+  }
+
+  if (!order.deliveryOtp || order.deliveryOtp !== otp) {
+    throw new HttpError(400, "Invalid OTP", "INVALID_OTP");
+  }
+
+  const updated = await prisma.order.update({
+    where: { id: order.id },
     data: {
       status: "Delivered",
-      statusHistory: history,
+      // Was `date:` here and in cancel, but `timestamp:` everywhere else — so
+      // the Delivered and Cancelled steps rendered with no time on the client.
+      statusHistory: toJson(
+        appendStatusHistory(order.statusHistory, {
+          status: "Delivered",
+          note: "Delivery completed successfully",
+        }),
+      ),
       deliveryOtp: "",
     },
   });
 
-  res.json({ message: "Delivery completed successfully", order: updateOrder });
-};
+  ok(res, updated);
+});
 
-//cancel delivery
-//PUT /api/delivery/my-deliveries/:id/cancel
+// PUT /api/delivery/my-deliveries/:id/cancel
+export const cancelDelivery = asyncHandler(async (req: Request, res: Response) => {
+  const { reason } = req.body as { reason: string };
 
-export const cancelDelivery = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { reason } = req.body;
-
-  const order = await prisma.order.findUnique({
-    where: {
-      id: id as string,
-      deliveryPartnerId: req.partner!.id,
-    },
-  });
-
-  if (!order || order.status === "Cancelled" || order.status === "Delivered") {
-    return res
-      .status(404)
-      .json({ message: "Order not found or already completed/cancelled" });
+  const order = await findOwnOrder(req.params.id as string, req.partner!.id);
+  if (!order) throw new HttpError(404, "Order not found", "ORDER_NOT_FOUND");
+  if (isTerminal(order.status)) {
+    throw new HttpError(409, `Order is already ${order.status}`, "ORDER_TERMINAL");
   }
 
-  const history = (order!.statusHistory as any[]) || [];
-  history.push({
-    status: "Cancelled",
-    note: reason || "Delivery cancelled by delivery partner",
-    date: new Date().toISOString(),
-  });
-
-  const updateOrder = await prisma.order.update({
-    where: {
-      id: order!.id,
-    },
+  const updated = await prisma.order.update({
+    where: { id: order.id },
     data: {
       status: "Cancelled",
-      statusHistory: history,
+      statusHistory: toJson(
+        appendStatusHistory(order.statusHistory, {
+          status: "Cancelled",
+          note: reason || "Delivery cancelled by delivery partner",
+        }),
+      ),
       deliveryOtp: "",
     },
   });
 
-  res.json({ message: "Delivery cancelled successfully", order: updateOrder });
-};
+  ok(res, updated);
+});
 
-//Update order status by delivery partner
-//PUT /api/delivery/my-deliveries/:id/status
+// PUT /api/delivery/my-deliveries/:id/location
+export const updateLiveLocation = asyncHandler(async (req: Request, res: Response) => {
+  const { lat, lng } = req.body as { lat: number; lng: number };
 
-export const updateOrderStatus = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { status } = req.body;
-
-  const allowedStatus = ["Packed", "Out for Delivery"];
-
-  if (!allowedStatus.includes(status)) {
-    return res.status(400).json({ message: "Invalid status" });
-  }
-
-  const order = await prisma.order.findUnique({
+  const order = await prisma.order.findFirst({
     where: {
-      id: id as string,
+      id: req.params.id as string,
       deliveryPartnerId: req.partner!.id,
-    },
-  });
-
-  if (!order || order.status === "Cancelled" || order.status === "Delivered") {
-    return res
-      .status(404)
-      .json({ message: "Order not found or already completed/cancelled" });
-  }
-
-  const history = (order.statusHistory as any[]) || [];
-  history.push({
-    status: status,
-    note: `Order status updated to ${status} by delivery partner`,
-    timestamp: new Date().toISOString(),
-  });
-
-  const updateOrder = await prisma.order.update({
-    where: {
-      id: id as string,
-    },
-    data: {
-      status: status,
-      statusHistory: history,
-    },
-  });
-
-  res.json({
-    message: "Delivery status updated successfully",
-    order: updateOrder,
-  });
-};
-
-//Update Live Location
-//PUT /api/delivery/my-deliveries/:id/location
-
-export const updateLiveLocation = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { lat, lng } = req.body;
-
-  const order = await prisma.order.findUnique({
-    where: {
-      id: id as string,
-      deliveryPartnerId: req.partner!.id,
-      status: {
-        in: ["Assigned", "Packed", "Out for Delivery"],
-      },
+      status: { in: [...ACTIVE_DELIVERY_STATUSES] },
     },
   });
 
   if (!order) {
-    return res
-      .status(404)
-      .json({ message: "Order not found or already completed/cancelled" });
+    throw new HttpError(404, "No active order found", "ORDER_NOT_FOUND");
   }
 
   await prisma.order.update({
-    where: {
-      id: id as string,
-    },
-    data: {
-      liveLocation: {
-        lat: lat,
-        lng: lng,
-        updatedAt: new Date().toISOString(),
-      },
-    },
+    where: { id: order.id },
+    data: { liveLocation: { lat, lng, updatedAt: new Date().toISOString() } },
   });
 
-  res.json({ message: "Live location updated successfully" });
-};
+  ok(res, { lat, lng });
+});

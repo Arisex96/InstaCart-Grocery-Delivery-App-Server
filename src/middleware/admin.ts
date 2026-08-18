@@ -1,53 +1,39 @@
 import { Request, Response, NextFunction } from "express";
 import prisma from "../config/prisma.js";
-import jwt from "jsonwebtoken";
+import { fail } from "../utils/http.js";
+import { isAdminEmail } from "../controllers/authController.js";
 
-const admin = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+/**
+ * Admin rights had two sources of truth: the `User.isAdmin` column (written at
+ * registration and then never read) and the `ADMIN_EMAILS` env allowlist (the
+ * only thing actually enforced).
+ *
+ * The column is authoritative now. The allowlist still grants access — so
+ * nobody is locked out by this change — and when it does, the column is
+ * back-filled so the two converge over time.
+ */
+const admin = async (req: Request, res: Response, next: NextFunction) => {
+  const userId = req.user?.id;
+  if (!userId) return fail(res, 401, "Unauthorized", "NO_SESSION");
+
   try {
-    const userId = req.user?.id;
-    if (!userId) {
-      return res.status(401).json({
-        message: "Unauthorized",
-      });
-    }
-    const adminUser = await prisma.user.findUnique({
-      where: {
-        id: userId,
-      },
-    });
-    if (!adminUser) {
-      return res.status(403).json({
-        message: "User does not exist",
-      });
+    const user = await prisma.user.findUnique({ where: { id: userId } });
+    if (!user) return fail(res, 401, "Session is no longer valid", "SESSION_INVALID");
+
+    const allowlisted = isAdminEmail(user.email);
+
+    if (!user.isAdmin && !allowlisted) {
+      return fail(res, 403, "Admin access required", "NOT_ADMIN");
     }
 
-    const allAdmins = process.env.ADMIN_EMAILS
-      ? process.env.ADMIN_EMAILS.split(",").map((email) =>
-          email.trim().toLowerCase(),
-        )
-      : [];
-
-    const isAdmin = allAdmins.includes(adminUser.email.toLowerCase());
-
-    if (!isAdmin) {
-      return res.status(403).json({
-        message: "Admin access required",
-      });
+    if (!user.isAdmin && allowlisted) {
+      await prisma.user.update({ where: { id: user.id }, data: { isAdmin: true } });
     }
-    else{
-        if(req.user)
-            req.user.isAdmin = true;
-        next();
-    }
+
+    req.user!.isAdmin = true;
+    next();
   } catch (error) {
-    console.log(error);
-    return res.status(500).json({
-      message: "Internal server error",
-    });
+    next(error);
   }
 };
 

@@ -2,6 +2,8 @@ import { Inngest } from "inngest";
 import prisma from "../config/prisma.js";
 import sendEmail from "../config/nodemail.js";
 import { cron } from "inngest";
+import { appendStatusHistory, generateOtp } from "../domain/constants.js";
+import { toJson } from "../utils/json.js";
 
 const LOW_STOCK_THRESHOLD = 20;
 
@@ -22,7 +24,9 @@ const checkLowStock = inngest.createFunction(
   {
     id: "check-low-stock",
     name: "Low Stock Alert",
-    triggers: [{ event: "inventory/stock.update" }],
+    // The order controller emits "inventory/stock.updated"; this subscribed to
+    // "inventory/stock.update" (no trailing "d"), so the alert never fired.
+    triggers: [{ event: "inventory/stock.updated" }],
   },
   async ({ event, step }) => {
     const { productId } = event.data;
@@ -36,11 +40,7 @@ const checkLowStock = inngest.createFunction(
 
     const product = await step.run("fetch-product", fetchProduct);
 
-    if (
-      !product ||
-      product.stock === null ||
-      product.stock >= LOW_STOCK_THRESHOLD
-    ) {
+    if (!product || product.stock >= LOW_STOCK_THRESHOLD) {
       return {
         skipped: true,
         stock: product?.stock,
@@ -49,9 +49,11 @@ const checkLowStock = inngest.createFunction(
     }
 
     const sendLowStockEmail = async () => {
-      const adminEmails = process.env.ADMIN_EMAIL?.split(",").map((email) =>
-        email.trim(),
-      );
+      // Was ADMIN_EMAIL; every other consumer reads ADMIN_EMAILS, so this
+      // always resolved to undefined and the alert had no recipient.
+      const adminEmails = process.env.ADMIN_EMAILS?.split(",")
+        .map((email) => email.trim())
+        .filter(Boolean);
 
       if (!adminEmails || adminEmails.length === 0) {
         return {
@@ -63,7 +65,7 @@ const checkLowStock = inngest.createFunction(
       await sendEmail({
         to: adminEmails.join(","),
         subject: `Low Stock Alert for ${product.name}`,
-        text: `<div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: auto; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden;">
+        html: `<div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: auto; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden;">
                         <div style="background: linear-gradient(135deg, #dc2626, #ef4444); padding: 24px 28px;">
                             <h2 style="color: #fff; margin: 0; font-size: 20px;">Low Stock Alert</h2>
                         </div>
@@ -142,7 +144,7 @@ const sendMonthlyOffers = inngest.createFunction(
           await sendEmail({
             to: u.email,
             subject: "Monthly Offers",
-            text: `
+            html: `
           <div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: auto; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden;">
                 
                 <div style="background: linear-gradient(135deg, #f97316, #fb923c); padding: 24px 28px;">
@@ -280,23 +282,23 @@ const autoAssignRider = inngest.createFunction(
         return { skipped: true, reason: "No active riders available" };
       }
 
-      //get otp
-      const otp = Math.floor(100000 + Math.random() * 900000).toString();
-
-      //Assign rider
+      // `statusHistory` is a Json column, not a scalar list, so Prisma's
+      // `push` operator does not apply to it — `{ push: ... }` was written
+      // into the column verbatim, replacing the history array with an object.
+      // Every later read then failed: `history.push is not a function` on the
+      // server, `statusHistory.map is not a function` on the client.
       await prisma.order.update({
         where: { id: orderId },
         data: {
           deliveryPartnerId: availableRider.id,
-          deliveryOtp: otp,
+          deliveryOtp: generateOtp(),
           status: "Assigned",
-          statusHistory: {
-            push: {
+          statusHistory: toJson(
+            appendStatusHistory(order.statusHistory, {
               status: "Assigned",
-              timestamp: new Date().toISOString(),
               note: `Order assigned to ${availableRider.name}`,
-            },
-          },
+            }),
+          ),
         },
       });
 
