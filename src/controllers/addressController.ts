@@ -1,172 +1,109 @@
 import { Request, Response } from "express";
 import prisma from "../config/prisma.js";
+import { asyncHandler, created, HttpError, ok } from "../utils/http.js";
 
-//Get user address
-//GET /api/addresses
+const listAddresses = (userId: string) =>
+  prisma.address.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
 
-export const getUserAddresses = async (req: Request, res: Response) => {
-  const addresses = await prisma.address.findMany({
-    where: { userId: req.user!.id },
-    orderBy: { createdAt: "asc" },
-  });
-  res.json(addresses);
-};
-
-//Add user address
-//POST /api/addresses
-
-export const addUserAddress = async (req: Request, res: Response) => {
-  const { label, address, city, state, zip, isDefault, lat, lng } = req.body;
-
-  if(lat===undefined || lng===undefined){
-    return res.status(400).json({ message: "Latitude and longitude are required" });
-  }
-  
-  const currentAddresses = await prisma.address.findMany({
-    where: { userId: req.user!.id },
+/** Clears the default flag on every other address for this user. */
+const clearOtherDefaults = (userId: string, exceptId?: string) =>
+  prisma.address.updateMany({
+    where: { userId, ...(exceptId ? { NOT: { id: exceptId } } : {}) },
+    data: { isDefault: false },
   });
 
-  let makeDefault = isDefault;
+// GET /api/addresses
+export const getUserAddresses = asyncHandler(async (req: Request, res: Response) => {
+  ok(res, await listAddresses(req.user!.id));
+});
 
-  if(currentAddresses.length === 0){
-    makeDefault = true;
-  }
+// POST /api/addresses
+export const addUserAddress = asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const body = req.body as {
+    label: string;
+    address: string;
+    city: string;
+    state: string;
+    zip: string;
+    isDefault: boolean;
+    lat: number;
+    lng: number;
+  };
 
-  if(makeDefault){
-    await prisma.address.updateMany({
-      where: { userId: req.user!.id },
-      data: { isDefault: false },
-    });
-  }
+  const addresses = await prisma.$transaction(async (tx) => {
+    const existingCount = await tx.address.count({ where: { userId } });
+    // The first address a user saves is always their default.
+    const makeDefault = body.isDefault || existingCount === 0;
 
-  const userAddress = await prisma.address.create({
-    data: {
-      label,
-      address,
-      city,
-      state,
-      zip,
-      isDefault: makeDefault,
-      lat,
-      lng,
-      userId: req.user!.id,
-    },
-  });
-
-  const addresses = await prisma.address.findMany({
-    where: { userId: req.user!.id },
-    orderBy: { createdAt: "asc" },
-  });
-  res.status(201).json({message:"Address added successfully",addresses});
-};
-
-//update user address
-//PUT /api/addresses/:id
-
-export const updateUserAddress = async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { label, address, city, state, zip, isDefault, lat, lng } = req.body;
-
-  try{
-    const userAddress = await prisma.address.findUnique({
-      where: {
-          id:id as string,
-          userId:req.user!.id
-       },
-    });
-    if(!userAddress){
-      return res.status(404).json({ message: "Address not found" });
+    if (makeDefault) {
+      await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
     }
-  }
-  catch(error){
-    console.log(error);
-    return res.status(500).json({message:"Internal server error"});
-  }
 
-  if(lat===undefined || lng===undefined){
-    return res.status(400).json({ message: "Latitude and longitude are required" });
-  }
-
-  const currentAddresses = await prisma.address.findMany({
-    where: { userId: req.user!.id },
-  });
-
-  if(isDefault){
-    await prisma.address.updateMany({
-      where: { userId: req.user!.id },
-      data: { isDefault: false },
+    await tx.address.create({
+      data: { ...body, isDefault: makeDefault, userId },
     });
-  } 
 
-  const userAddress = await prisma.address.update({
-    where: {
-        id:id as string,
-        userId:req.user!.id
-     },
-    data: {
-      label,
-      address,
-      city,
-      state,
-      zip,
-      isDefault,    
-      lat,
-      lng,
-    },
+    return tx.address.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
   });
 
-  const addresses = await prisma.address.findMany({
-    where: { userId: req.user!.id },
-    orderBy: { createdAt: "asc" },
+  created(res, addresses);
+});
+
+// PUT /api/addresses/:id
+export const updateUserAddress = asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const id = req.params.id as string;
+
+  const existing = await prisma.address.findFirst({ where: { id, userId } });
+  if (!existing) throw new HttpError(404, "Address not found", "ADDRESS_NOT_FOUND");
+
+  const addresses = await prisma.$transaction(async (tx) => {
+    if (req.body.isDefault === true) {
+      await tx.address.updateMany({
+        where: { userId, NOT: { id } },
+        data: { isDefault: false },
+      });
+    }
+
+    await tx.address.update({ where: { id }, data: req.body });
+
+    return tx.address.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
   });
 
-  res.status(200).json({message:"Address updated successfully",addresses});
-};
+  ok(res, addresses);
+});
 
-//delete the address
-//DELETE /api/addresses/:id
+// DELETE /api/addresses/:id
+export const deleteUserAddress = asyncHandler(async (req: Request, res: Response) => {
+  const userId = req.user!.id;
+  const id = req.params.id as string;
 
-export const deleteUserAddress = async (req: Request, res: Response) => {
-  
-    try{
-        await prisma.address.delete({
-            where: {
-                id:req.params.id as string,
-                userId:req.user!.id
-             },
-        });
+  const existing = await prisma.address.findFirst({ where: { id, userId } });
+  // Was an unconditional delete inside a try/catch that turned a missing row
+  // into a 500 rather than a 404.
+  if (!existing) throw new HttpError(404, "Address not found", "ADDRESS_NOT_FOUND");
 
-        const addresses = await prisma.address.findMany({
-            where: { userId: req.user!.id },
-            orderBy: { createdAt: "asc" },
-        });
+  const addresses = await prisma.$transaction(async (tx) => {
+    await tx.address.delete({ where: { id } });
 
-        res.status(200).json({message:"Address deleted successfully",addresses});
+    // Deleting the default previously left the user with no default at all.
+    // Promote the oldest remaining address so the invariant holds.
+    if (existing.isDefault) {
+      const next = await tx.address.findFirst({
+        where: { userId },
+        orderBy: { createdAt: "asc" },
+      });
+      if (next) {
+        await tx.address.update({ where: { id: next.id }, data: { isDefault: true } });
+      }
     }
-    catch(error){
-        console.log(error);
-        return res.status(500).json({message:"Internal server error"});
-    }
-    
-};  
 
+    return tx.address.findMany({ where: { userId }, orderBy: { createdAt: "asc" } });
+  });
 
+  ok(res, addresses);
+});
 
-/**
- * 
- * model Address{
-  id String @id @default(uuid())
-  userId String
-  user User @relation(fields:[userId], references:[id], onDelete: Cascade)
-  label String
-  address String
-  city String
-  state String
-  zip String
-  isDefault Boolean @default(false)
-  lat Float
-  lng Float
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-}
- */
+// Exported for reuse if a "set default" endpoint is added later.
+export { clearOtherDefaults, listAddresses };
