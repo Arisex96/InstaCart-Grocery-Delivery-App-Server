@@ -22,7 +22,7 @@ const checkLowStock = inngest.createFunction(
   {
     id: "check-low-stock",
     name: "Low Stock Alert",
-    triggers: [{ event: "inventory/stock.update" }],
+    triggers: [{ event: "inventory/stock.updated" }],
   },
   async ({ event, step }) => {
     const { productId } = event.data;
@@ -49,9 +49,11 @@ const checkLowStock = inngest.createFunction(
     }
 
     const sendLowStockEmail = async () => {
-      const adminEmails = process.env.ADMIN_EMAIL?.split(",").map((email) =>
-        email.trim(),
-      );
+      const adminEmailsEnv =
+        process.env.ADMIN_EMAILS || process.env.ADMIN_EMAIL;
+      const adminEmails = adminEmailsEnv
+        ?.split(",")
+        .map((email) => email.trim());
 
       if (!adminEmails || adminEmails.length === 0) {
         return {
@@ -63,26 +65,66 @@ const checkLowStock = inngest.createFunction(
       await sendEmail({
         to: adminEmails.join(","),
         subject: `Low Stock Alert for ${product.name}`,
-        text: `<div style="font-family: 'Segoe UI', Arial, sans-serif; max-width: 520px; margin: auto; border: 1px solid #e5e7eb; border-radius: 16px; overflow: hidden;">
-                        <div style="background: linear-gradient(135deg, #dc2626, #ef4444); padding: 24px 28px;">
-                            <h2 style="color: #fff; margin: 0; font-size: 20px;">Low Stock Alert</h2>
-                        </div>
-                        <div style="padding: 28px;">
-                            <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px;">
-                                ${product.image ? `<img src="${product.image}" alt="${product.name}" style="width: 64px; height: 64px; border-radius: 12px; object-fit: cover;" />` : ""}
-                                <div>
-                                    <h3 style="margin: 0 0 4px; font-size: 18px; color: #111827;">${product.name}</h3>
-                                    <p style="margin: 0; font-size: 14px; color: #6b7280;">${product.category} • ${product.unit}</p>
-                                </div>
-                            </div>
-                            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 12px; padding: 16px; text-align: center;">
-                                <p style="margin: 0 0 4px; font-size: 13px; color: #991b1b; font-weight: 600;">CURRENT STOCK</p>
-                                <p style="margin: 0; font-size: 32px; font-weight: 700; color: #dc2626;">${product.stock}</p>
-                                <p style="margin: 4px 0 0; font-size: 12px; color: #6b7280;">units remaining</p>
-                            </div>
-                            <p style="margin: 20px 0 0; font-size: 13px; color: #9ca3af; text-align: center;">Please restock this item as soon as possible.</p>
-                        </div>
-                    </div>`,
+        text: `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background-color: #f8fafc; padding: 40px 10px;">
+  <table cellpadding="0" cellspacing="0" border="0" width="100%" style="max-width: 500px; margin: 0 auto; background-color: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
+    <!-- Header -->
+    <tr>
+      <td style="background-color: #ef4444; padding: 24px; text-align: center;">
+        <span style="color: #ffffff; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; display: block; margin-bottom: 6px;">Inventory Systems Alert</span>
+        <h2 style="color: #ffffff; margin: 0; font-size: 22px; font-weight: 700;">Low Stock Warning</h2>
+      </td>
+    </tr>
+    
+    <!-- Content Body -->
+    <tr>
+      <td style="padding: 32px 24px;">
+        <table cellpadding="0" cellspacing="0" border="0" width="100%">
+          <tr>
+            <!-- Image (left side) -->
+            ${
+              product.image
+                ? `
+            <td width="72" style="vertical-align: top; padding-right: 16px;">
+              <img src="${product.image}" alt="${product.name}" width="72" height="72" style="border-radius: 8px; object-fit: cover; border: 1px solid #e2e8f0; display: block;" />
+            </td>
+            `
+                : ""
+            }
+            
+            <!-- Details (right side) -->
+            <td style="vertical-align: middle;">
+              <h3 style="margin: 0 0 6px 0; font-size: 18px; font-weight: 600; color: #0f172a;">${product.name}</h3>
+              <span style="font-size: 12px; color: #64748b; background-color: #f1f5f9; padding: 2px 8px; border-radius: 4px; display: inline-block; text-transform: capitalize;">${product.category.replace("-", " ")}</span>
+              <span style="font-size: 12px; color: #64748b; margin-left: 6px;">• ${product.unit}</span>
+            </td>
+          </tr>
+        </table>
+        
+        <!-- Status Box -->
+        <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top: 24px; background-color: #fef2f2; border: 1px solid #fee2e2; border-radius: 8px;">
+          <tr>
+            <td style="padding: 16px; text-align: center;">
+              <div style="font-size: 11px; font-weight: 700; color: #b91c1c; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px;">Units Left</div>
+              <div style="font-size: 32px; font-weight: 800; color: #991b1b; line-height: 1;">${product.stock}</div>
+              <div style="font-size: 12px; color: #f87171; margin-top: 4px;">Threshold: 20 units</div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Call to Action -->
+        <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top: 28px;">
+          <tr>
+            <td style="text-align: center;">
+              <a href="${process.env.CLIENT_URL || "http://localhost:5173"}/admin/products" style="background-color: #0f172a; color: #ffffff; padding: 12px 32px; border-radius: 6px; text-decoration: none; font-size: 13px; font-weight: 600; display: inline-block;">
+                Manage Inventory
+              </a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</div>`,
       });
     };
 
@@ -228,7 +270,7 @@ const autoAssignRider = inngest.createFunction(
   async ({ event, step }) => {
     const { orderId } = event.data;
 
-    await step.sleep("wait-5-minutes", "5m");
+    await step.sleep("wait-1-minute", "1m");
 
     const result = await step.run("assign-rider", async () => {
       const order = await prisma.order.findUnique({
@@ -284,19 +326,22 @@ const autoAssignRider = inngest.createFunction(
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
 
       //Assign rider
+      const history = Array.isArray(order.statusHistory)
+        ? [...order.statusHistory]
+        : [];
+      history.push({
+        status: "Assigned",
+        timestamp: new Date().toISOString(),
+        note: `Order assigned to ${availableRider.name}`,
+      });
+
       await prisma.order.update({
         where: { id: orderId },
         data: {
           deliveryPartnerId: availableRider.id,
           deliveryOtp: otp,
           status: "Assigned",
-          statusHistory: {
-            push: {
-              status: "Assigned",
-              timestamp: new Date().toISOString(),
-              note: `Order assigned to ${availableRider.name}`,
-            },
-          },
+          statusHistory: history,
         },
       });
 
@@ -315,4 +360,9 @@ const autoAssignRider = inngest.createFunction(
 );
 
 // Add the function to the exported array:
-export const functions = [helloWorld, checkLowStock, sendMonthlyOffers,autoAssignRider];
+export const functions = [
+  helloWorld,
+  checkLowStock,
+  sendMonthlyOffers,
+  autoAssignRider,
+];

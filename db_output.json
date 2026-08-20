@@ -1,0 +1,149 @@
+{
+  "users": [
+    {
+      "id": "a78acb72-7e52-4b58-8d1d-627d1a18d2dd",
+      "name": "user1",
+      "email": "user1@gmail.com",
+      "isAdmin": false
+    },
+    {
+      "id": "62aa22e3-6ae4-4e3a-b820-4d3be9f5ca07",
+      "name": "Aditya",
+      "email": "kr96.aditya@gmail.com",
+      "isAdmin": false
+    },
+    {
+      "id": "9faf6e25-74f8-4b73-86ac-0352fe16b9cb",
+      "name": "Customer User",
+      "email": "customer_1787167335218@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "e5cab2d4-4b76-4575-a409-e266d3f2b295",
+      "name": "Customer User",
+      "email": "customer_1787167446004@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "f774f547-b5d1-429c-8873-454f977df990",
+      "name": "Customer User",
+      "email": "customer_1787167463209@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "0495b53d-6c86-4013-87d7-045ff257edf5",
+      "name": "Customer User",
+      "email": "customer_1787167851915@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "48a39dc0-9190-4f13-bd60-b76e2a131237",
+      "name": "Customer User",
+      "email": "customer_1787167986514@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "45fdacfd-59d8-4c61-bcde-b00eb08fd6d7",
+      "name": "Customer User",
+      "email": "customer_1787168099741@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "070c349d-1736-49c2-b5c9-1d8baa33f32a",
+      "name": "Customer User",
+      "email": "customer_1787168190575@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "e4c8ef35-75c4-431b-9e33-99cb76ef3df3",
+      "name": "Admin User",
+      "email": "admin@gmail.com",
+      "isAdmin": true
+    },
+    {
+      "id": "7b2e465d-722c-4da5-84a7-29513e36f691",
+      "name": "Customer User",
+      "email": "customer_1787211455890@example.com",
+      "isAdmin": false
+    }
+  ],
+  "deliveryPartners": [
+    {
+      "id": "5a562c0e-13f0-478a-b789-e310b9cdf6df",
+      "name": "John Doe Partner",
+      "email": "johndoe@delivery.com",
+      "phone": "9876543210",
+      "isActive": true
+    },
+    {
+      "id": "f23d7bb8-a30b-4cf7-9699-f0eae9e73897",
+      "name": "Test Rider",
+      "email": "rider_1787167282278@example.com",
+      "phone": "9900177930",
+      "isActive": true
+    },
+    {
+      "id": "8a0199e6-1eeb-4bc7-b243-07370a5210f9",
+      "name": "Test Rider",
+      "email": "rider_1787167302720@example.com",
+      "phone": "9900258132",
+      "isActive": true
+    },
+    {
+      "id": "8a16cb03-362e-4d6e-b488-5bd3020ea3a7",
+      "name": "Test Rider",
+      "email": "rider_1787167334086@example.com",
+      "phone": "9900235739",
+      "isActive": true
+    },
+    {
+      "id": "8dd10908-8f9f-431b-a593-01f0b30787eb",
+      "name": "Test Rider",
+      "email": "rider_1787167444864@example.com",
+      "phone": "9900675193",
+      "isActive": true
+    },
+    {
+      "id": "01f46607-c1f9-4d6a-a86e-96c853fd56cb",
+      "name": "Test Rider",
+      "email": "rider_1787167462110@example.com",
+      "phone": "9900802688",
+      "isActive": true
+    },
+    {
+      "id": "8d66b1b3-d3f1-414f-b4c6-3f04e5ae6908",
+      "name": "Test Rider",
+      "email": "rider_1787167850204@example.com",
+      "phone": "9900362002",
+      "isActive": true
+    },
+    {
+      "id": "93c3515a-e091-435c-9bea-71ea02996a12",
+      "name": "Test Rider",
+      "email": "rider_1787167984767@example.com",
+      "phone": "9900242804",
+      "isActive": true
+    },
+    {
+      "id": "c5c5b6b8-e1a6-4b75-9102-299f65537823",
+      "name": "Test Rider",
+      "email": "rider_1787168098284@example.com",
+      "phone": "9900136146",
+      "isActive": true
+    },
+    {
+      "id": "ccc189ea-ada2-4e77-b354-ff552155fc40",
+      "name": "Test Rider",
+      "email": "rider_1787168188962@example.com",
+      "phone": "9900348090",
+      "isActive": true
+    },
+    {
+      "id": "074ed450-b37d-4aac-92b6-71914d0bff96",
+      "name": "Test Rider",
+      "email": "rider_1787211454779@example.com",
+      "phone": "9900192081",
+      "isActive": true
+    }
+  ]
+}

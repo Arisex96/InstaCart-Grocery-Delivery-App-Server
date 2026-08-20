@@ -1,0 +1,67 @@
+﻿==================================================
+=== GROCERY APP INTEGRATION SMOKE TEST ===
+==================================================
+[0] Cleaning up existing test admin/rider/orders from DB...
+- Deleted existing admin user (admin@gmail.com) if any.
+
+[1] Authenticating Admin user (admin@gmail.com)...
+Admin token obtained: YES
+
+[2] Creating new Delivery Partner via Admin API: rider_1787238416935@example.com...
+Delivery Partner created! ID: a689434d-0cba-4fab-b578-83c04008601b
+
+[3] Authenticating Delivery Partner...
+Delivery Partner token obtained: YES
+
+[4] Registering User/Customer: customer_1787238418117@example.com...
+Customer token obtained: YES
+
+[5] Adding Address to Customer account...
+Address added! ID: 6d66d13c-e9a8-486c-835e-5af0da31a331
+
+[6] Fetching product list...
+Selecting product: Pepsi - Price: 2, Stock: 5
+
+[7] Placing customer order...
+Order placed! Status: Placed
+Subtotal: 6
+Delivery Fee: 2
+Tax: 1.08
+Total: 9.08
+Initial History Entry: [{"note":"Order placed successfully","status":"Placed","timestamp":"2026-08-20T15:07:01.684Z"}]
+
+[8] Assigning Order f8269f00-3ed7-4e1b-bc85-b4fa800c63c7 to Delivery Partner a689434d-0cba-4fab-b578-83c04008601b...
+Order assigned successfully! OTP assigned: 869396
+Status after assignment: Assigned
+Rider details verified: YES
+
+[9] Fetching deliveries for rider...
+Rider has 1 orders assigned.
+Rider verified the assigned order ID matches.
+
+[10] Completing delivery with OTP: 869396...
+Delivery marked complete!
+
+[11] Customer checking completed order state...
+Final Order Status: Delivered
+Final Order History: [
+  {
+    "note": "Order placed successfully",
+    "status": "Placed",
+    "timestamp": "2026-08-20T15:07:01.684Z"
+  },
+  {
+    "note": "Order assigned to Test Rider",
+    "status": "Assigned",
+    "timestamp": "2026-08-20T15:07:03.911Z"
+  },
+  {
+    "note": "Delivery completed successfully",
+    "status": "Delivered",
+    "timestamp": "2026-08-20T15:07:07.340Z"
+  }
+]
+
+==================================================
+≡ƒÄë SUCCESS: ALL CONTRACTS AND ALGORITHMS VERIFIED ≡ƒÄë
+==================================================

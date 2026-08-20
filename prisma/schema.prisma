@@ -35,6 +35,8 @@ model Address{
   lng Float
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([userId])
 }
 
 model Product {
@@ -52,6 +54,8 @@ model Product {
   reviewCount Int? @default(0)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt  
+
+  @@index([category])
 }
 
 model Order{
@@ -74,7 +78,11 @@ model Order{
   isPaid Boolean? @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-  }
+
+  @@index([userId, createdAt])
+  @@index([status])
+  @@index([deliveryPartnerId, status])
+}
 
 model DeliveryPartner {
   id String @id @default(uuid())

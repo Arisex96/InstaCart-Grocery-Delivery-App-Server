@@ -7,7 +7,7 @@ const getDiscount = (product: any) => {
   if (product.originalPrice <= product.price) return 0;
 
   return Math.round(
-    ((product.originalPrice - product.price) / product.originalPrice) * 100
+    ((product.originalPrice - product.price) / product.originalPrice) * 100,
   );
 };
 
@@ -40,13 +40,15 @@ export const getFlashDeals = async (req: Request, res: Response) => {
 //GET /api/products (based on serach paramters)
 
 export const getProducts = async (req: Request, res: Response) => {
-  const { category, search, minPrice, maxPrice, sort } = req.query;
+  const { category, search, minPrice, maxPrice, sort, includeOutOfStock } =
+    req.query;
 
-  const where: any = {
-    stock: {
+  const where: any = {};
+  if (includeOutOfStock !== "true") {
+    where.stock = {
       gt: 0,
-    },
-  };
+    };
+  }
 
   if (category && category !== "all") {
     where.category = category;
@@ -60,16 +62,12 @@ export const getProducts = async (req: Request, res: Response) => {
   }
 
   if (minPrice || maxPrice) {
-
     where.price = {};
 
-    if (minPrice)
-        where.price.gte = Number(minPrice);
+    if (minPrice) where.price.gte = Number(minPrice);
 
-    if (maxPrice)
-        where.price.lte = Number(maxPrice);
-
-}
+    if (maxPrice) where.price.lte = Number(maxPrice);
+  }
 
   const orderBy: any = {};
 
@@ -128,80 +126,99 @@ export const getProductById = async (req: Request, res: Response) => {
 //POST /api/products
 
 export const createProduct = async (req: Request, res: Response) => {
+  const {
+    name,
+    description,
+    price,
+    originalPrice,
+    image,
+    category,
+    unit,
+    stock,
+    isOrganic,
+    rating,
+    reviewCount,
+  } = req.body;
 
-    const {
+  if (
+    !name ||
+    price === undefined ||
+    originalPrice === undefined ||
+    !image ||
+    !category
+  ) {
+    return res.status(400).json({
+      message:
+        "Missing required fields: name, price, originalPrice, image, and category are required",
+    });
+  }
+
+  const newProduct = await prisma.product.create({
+    data: {
       name,
-      description,
-      price,
-      originalPrice,
+      description: description || "",
+      price: Number(price),
+      originalPrice: Number(originalPrice),
       image,
       category,
-      unit,
-      stock,
-      isOrganic,
-      rating,
-      reviewCount,
-    } = req.body;
+      unit: unit || "piece",
+      stock: stock !== undefined ? Number(stock) : 0,
+      isOrganic: isOrganic !== undefined ? Boolean(isOrganic) : false,
+      rating: rating !== undefined ? Number(rating) : 5,
+      reviewCount: reviewCount !== undefined ? Number(reviewCount) : 0,
+    },
+  });
 
-    if (!name || !price || !originalPrice || !image || !category) {
-      return res.status(400).json({
-        message: "Missing required fields",
-      });
-    }
-
-    const newProduct = await prisma.product.create({
-      data: {
-        name,
-        description,
-        price,
-        originalPrice,
-        image,
-        category,
-        unit,
-        stock,
-        isOrganic,
-        rating,
-        reviewCount,
-      },
-    });
-
-    return res.status(201).json({
-      success: true,
-      message: "Product created successfully",
-      product: newProduct,
-    });
+  return res.status(201).json({
+    success: true,
+    message: "Product created successfully",
+    product: newProduct,
+  });
 };
 
 //PUT /api/products/:id
 
 export const updateProduct = async (req: Request, res: Response) => {
-  
-    const { id } = req.params;
-    const { name, description, price, originalPrice, image, category, unit, stock, isOrganic, rating, reviewCount } = req.body;
+  const { id } = req.params;
+  const {
+    name,
+    description,
+    price,
+    originalPrice,
+    image,
+    category,
+    unit,
+    stock,
+    isOrganic,
+    rating,
+    reviewCount,
+  } = req.body;
 
-    if (!name || !price || !originalPrice || !image || !category) {
-      return res.status(400).json({
-        message: "Missing required fields",
-      });
-    }
+  const data: any = {};
+  if (name !== undefined) data.name = name;
+  if (description !== undefined) data.description = description;
+  if (price !== undefined) data.price = Number(price);
+  if (originalPrice !== undefined) data.originalPrice = Number(originalPrice);
+  if (image !== undefined) data.image = image;
+  if (category !== undefined) data.category = category;
+  if (unit !== undefined) data.unit = unit;
+  if (stock !== undefined) data.stock = Number(stock);
+  if (isOrganic !== undefined) data.isOrganic = Boolean(isOrganic);
+  if (rating !== undefined) data.rating = Number(rating);
+  if (reviewCount !== undefined) data.reviewCount = Number(reviewCount);
 
+  if (Object.keys(data).length === 0) {
+    return res.status(400).json({
+      message: "At least one field must be provided for update",
+    });
+  }
+
+  try {
     const updatedProduct = await prisma.product.update({
       where: {
         id: id as string,
       },
-      data: {
-        name,
-        description,
-        price,
-        originalPrice,
-        image,
-        category,
-        unit,
-        stock,
-        isOrganic,
-        rating,
-        reviewCount,
-      },
+      data,
     });
 
     return res.status(200).json({
@@ -209,23 +226,27 @@ export const updateProduct = async (req: Request, res: Response) => {
       message: "Product updated successfully",
       product: updatedProduct,
     });
+  } catch (error) {
+    console.error(error);
+    return res.status(404).json({
+      message: "Product not found or update failed",
+    });
+  }
 };
-
 
 //DELETE /api/products/:id
 
 export const deleteProduct = async (req: Request, res: Response) => {
-  
-    const { id  } = req.params;
+  const { id } = req.params;
 
-    await prisma.product.delete({
-      where: {
-        id: id as string,
-      },
-    });
+  await prisma.product.delete({
+    where: {
+      id: id as string,
+    },
+  });
 
-    return res.status(200).json({
-      success: true,
-      message: "Product deleted successfully",
-    });
-};  
+  return res.status(200).json({
+    success: true,
+    message: "Product deleted successfully",
+  });
+};

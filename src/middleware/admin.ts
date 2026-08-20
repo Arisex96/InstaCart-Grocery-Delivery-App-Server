@@ -2,11 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import prisma from "../config/prisma.js";
 import jwt from "jsonwebtoken";
 
-const admin = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {
+const admin = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const userId = req.user?.id;
     if (!userId) {
@@ -27,21 +23,20 @@ const admin = async (
 
     const allAdmins = process.env.ADMIN_EMAILS
       ? process.env.ADMIN_EMAILS.split(",").map((email) =>
-          email.trim().toLowerCase(),
+          email.replace(/"/g, "").trim().toLowerCase(),
         )
       : [];
 
-    const isAdmin = allAdmins.includes(adminUser.email.toLowerCase());
+    const isAdmin =
+      adminUser.isAdmin || allAdmins.includes(adminUser.email.toLowerCase());
 
     if (!isAdmin) {
       return res.status(403).json({
         message: "Admin access required",
       });
-    }
-    else{
-        if(req.user)
-            req.user.isAdmin = true;
-        next();
+    } else {
+      if (req.user) req.user.isAdmin = true;
+      next();
     }
   } catch (error) {
     console.log(error);

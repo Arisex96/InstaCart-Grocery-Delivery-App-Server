@@ -28,9 +28,13 @@ export const loginPartner = async (req: Request, res: Response) => {
   if (!isPasswordValid) {
     return res.status(401).json({ message: "Invalid credentials" });
   }
-  const token = jwt.sign({ id: partner.id, role: "delivery" }, process.env.JWT_SECRET!, {
-    expiresIn: "30d",
-  });
+  const token = jwt.sign(
+    { id: partner.id, role: "delivery" },
+    process.env.JWT_SECRET!,
+    {
+      expiresIn: "30d",
+    },
+  );
   const { password: _, ...partnerData } = partner;
 
   res.status(200).json({ token, partner: partnerData });
@@ -81,9 +85,10 @@ export const getMyDeliveries = async (req: Request, res: Response) => {
 export const getOrderDetails = async (req: Request, res: Response) => {
   const { id } = req.params;
 
-  const order = await prisma.order.findUnique({
+  const order = await prisma.order.findFirst({
     where: {
       id: id as string,
+      deliveryPartnerId: req.partner!.id,
     },
     include: {
       user: {
@@ -131,7 +136,7 @@ export const completeDelivery = async (req: Request, res: Response) => {
   history.push({
     status: "Delivered",
     note: "Delivery completed successfully",
-    date: new Date().toISOString(),
+    timestamp: new Date().toISOString(),
   });
 
   const updateOrder = await prisma.order.update({
@@ -168,16 +173,16 @@ export const cancelDelivery = async (req: Request, res: Response) => {
       .json({ message: "Order not found or already completed/cancelled" });
   }
 
-  const history = (order!.statusHistory as any[]) || [];
+  const history = (order.statusHistory as any[]) || [];
   history.push({
     status: "Cancelled",
     note: reason || "Delivery cancelled by delivery partner",
-    date: new Date().toISOString(),
+    timestamp: new Date().toISOString(),
   });
 
   const updateOrder = await prisma.order.update({
     where: {
-      id: order!.id,
+      id: order.id,
     },
     data: {
       status: "Cancelled",
