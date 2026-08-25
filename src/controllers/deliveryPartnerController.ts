@@ -250,6 +250,24 @@ export const updateLiveLocation = async (req: Request, res: Response) => {
   const { id } = req.params;
   const { lat, lng } = req.body;
 
+  const latitude = Number(lat);
+  const longitude = Number(lng);
+
+  if (
+    lat === undefined ||
+    lng === undefined ||
+    isNaN(latitude) ||
+    isNaN(longitude) ||
+    latitude < -90 ||
+    latitude > 90 ||
+    longitude < -180 ||
+    longitude > 180
+  ) {
+    return res
+      .status(400)
+      .json({ message: "Invalid latitude or longitude coordinates" });
+  }
+
   const order = await prisma.order.findUnique({
     where: {
       id: id as string,
@@ -272,8 +290,8 @@ export const updateLiveLocation = async (req: Request, res: Response) => {
     },
     data: {
       liveLocation: {
-        lat: lat,
-        lng: lng,
+        lat: latitude,
+        lng: longitude,
         updatedAt: new Date().toISOString(),
       },
     },
