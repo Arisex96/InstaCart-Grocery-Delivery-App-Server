@@ -7,12 +7,6 @@
       "isAdmin": false
     },
     {
-      "id": "62aa22e3-6ae4-4e3a-b820-4d3be9f5ca07",
-      "name": "Aditya",
-      "email": "kr96.aditya@gmail.com",
-      "isAdmin": false
-    },
-    {
       "id": "9faf6e25-74f8-4b73-86ac-0352fe16b9cb",
       "name": "Customer User",
       "email": "customer_1787167335218@example.com",
@@ -55,26 +49,139 @@
       "isAdmin": false
     },
     {
-      "id": "e4c8ef35-75c4-431b-9e33-99cb76ef3df3",
+      "id": "7b2e465d-722c-4da5-84a7-29513e36f691",
+      "name": "Customer User",
+      "email": "customer_1787211455890@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "62aa22e3-6ae4-4e3a-b820-4d3be9f5ca07",
+      "name": "Aditya",
+      "email": "kr96.aditya@gmail.com",
+      "isAdmin": true
+    },
+    {
+      "id": "01235fc9-50d8-4554-bf6a-1cf55cdba170",
+      "name": "Customer User",
+      "email": "customer_1787230587750@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "8ee2e0b2-b7aa-4059-98dd-7927d9ae6ba4",
+      "name": "Customer User",
+      "email": "customer_1787230605780@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "7b625ddd-4c34-427b-97df-66f4780d703b",
+      "name": "Customer User",
+      "email": "customer_1787230624860@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "5e7f8d85-58da-4a49-94fd-0e8d617273ec",
+      "name": "Customer User",
+      "email": "customer_1787230711781@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "055a7a8d-58e8-45bd-bc2f-5e8a1964a704",
+      "name": "customer1",
+      "email": "customer1@gmail.com",
+      "isAdmin": false
+    },
+    {
+      "id": "76c038e2-14eb-432f-9d8d-0b0a419f81d4",
+      "name": "customer1@gmail.com",
+      "email": "customer1",
+      "isAdmin": false
+    },
+    {
+      "id": "82268099-a294-464e-9a61-f64372288d36",
+      "name": "Customer User",
+      "email": "customer_1787238418117@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "f4b085e7-8e88-408a-a137-f4a1963dc0a2",
+      "name": "Customer User",
+      "email": "customer_1787241410321@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "18ef0a80-4b12-4c70-81fc-894ea41cfb63",
+      "name": "Customer User",
+      "email": "customer_1787241474090@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "6d70352f-5224-4e4e-961e-2b2ed5c9877a",
+      "name": "Kaziro",
+      "email": "kazirokk@gmail.com",
+      "isAdmin": false
+    },
+    {
+      "id": "6ef48faf-af95-4b5b-b84b-3f97e48f3af2",
+      "name": "Laudalahsun",
+      "email": "laudakabaal@land.com",
+      "isAdmin": false
+    },
+    {
+      "id": "bd0e5592-4b2f-433f-964e-ce735fb1f59e",
+      "name": "roshan",
+      "email": "dcdcdtdgf@gmail.com",
+      "isAdmin": false
+    },
+    {
+      "id": "545a7e4b-a5ea-47b9-a915-5e8fff7cf100",
+      "name": "Aryan Singh",
+      "email": "aryansingh20050408@gmail.com",
+      "isAdmin": false
+    },
+    {
+      "id": "780c1a36-0381-42c8-b40b-a6c410d60f49",
+      "name": "Customer User",
+      "email": "customer_1787575084263@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "08b27a81-84c2-4780-8474-ac5b74e846a7",
+      "name": "John Customer",
+      "email": "customer@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "69e4072e-9f80-4ed6-82c9-eceef9a114c9",
+      "name": "Customer User",
+      "email": "customer_1787575363914@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "ea34ae52-1bc9-4530-880d-b9aa596975e1",
+      "name": "Customer Test",
+      "email": "customer@grocery.com",
+      "isAdmin": false
+    },
+    {
+      "id": "f92b8207-fc1e-4cb5-be2d-8dad17180c0b",
+      "name": "Customer User",
+      "email": "customer_1787581018156@example.com",
+      "isAdmin": false
+    },
+    {
+      "id": "f5d2ad99-104f-4f73-91bc-2215a083d1b2",
       "name": "Admin User",
       "email": "admin@gmail.com",
       "isAdmin": true
     },
     {
-      "id": "7b2e465d-722c-4da5-84a7-29513e36f691",
+      "id": "4a295242-5bc2-47a4-9407-be49bf5b77ae",
       "name": "Customer User",
-      "email": "customer_1787211455890@example.com",
+      "email": "customer_1787581240269@example.com",
       "isAdmin": false
     }
   ],
   "deliveryPartners": [
-    {
-      "id": "5a562c0e-13f0-478a-b789-e310b9cdf6df",
-      "name": "John Doe Partner",
-      "email": "johndoe@delivery.com",
-      "phone": "9876543210",
-      "isActive": true
-    },
     {
       "id": "f23d7bb8-a30b-4cf7-9699-f0eae9e73897",
       "name": "Test Rider",
@@ -143,6 +250,104 @@
       "name": "Test Rider",
       "email": "rider_1787211454779@example.com",
       "phone": "9900192081",
+      "isActive": true
+    },
+    {
+      "id": "0f88a321-ef14-4039-9461-e5676992fdf0",
+      "name": "Test Rider",
+      "email": "rider_1787230586720@example.com",
+      "phone": "9900750686",
+      "isActive": true
+    },
+    {
+      "id": "280fcc67-37c2-440f-9fc2-c32269e32388",
+      "name": "Test Rider",
+      "email": "rider_1787230604768@example.com",
+      "phone": "9900217270",
+      "isActive": true
+    },
+    {
+      "id": "604596a8-d242-4682-9387-577bda1ee1da",
+      "name": "Test Rider",
+      "email": "rider_1787230710719@example.com",
+      "phone": "9900465003",
+      "isActive": true
+    },
+    {
+      "id": "e41562ea-e1d5-4a73-843d-7bc3f55c86fd",
+      "name": "Test Rider",
+      "email": "rider_1787230623778@example.com",
+      "phone": "9900668128",
+      "isActive": true
+    },
+    {
+      "id": "f63dfe38-a92c-4431-97b4-12bbcbe69b5e",
+      "name": "testrider1",
+      "email": "testrider1@gmail.com",
+      "phone": "123456789",
+      "isActive": true
+    },
+    {
+      "id": "a689434d-0cba-4fab-b578-83c04008601b",
+      "name": "Test Rider",
+      "email": "rider_1787238416935@example.com",
+      "phone": "9900675145",
+      "isActive": true
+    },
+    {
+      "id": "4e8b1ce7-161f-4418-92c7-696b2259deae",
+      "name": "Test Rider",
+      "email": "rider_1787241409176@example.com",
+      "phone": "9900267442",
+      "isActive": true
+    },
+    {
+      "id": "84576e1b-3f1c-4a0f-88d5-75fd2c706fce",
+      "name": "Test Rider",
+      "email": "rider_1787241472919@example.com",
+      "phone": "9900110704",
+      "isActive": true
+    },
+    {
+      "id": "2f0a67e4-7f4f-4bc1-91e3-34f8b9d299ad",
+      "name": "Test Rider",
+      "email": "rider_1787575082726@example.com",
+      "phone": "9900114851",
+      "isActive": true
+    },
+    {
+      "id": "41923d1f-282f-441a-b5bc-88c46adea645",
+      "name": "Alex Delivery",
+      "email": "partner@example.com",
+      "phone": "9876543210",
+      "isActive": true
+    },
+    {
+      "id": "7a9a19eb-5d0b-420c-b029-9d85d03dd5b1",
+      "name": "Test Rider",
+      "email": "rider_1787575361383@example.com",
+      "phone": "9900869597",
+      "isActive": true
+    },
+    {
+      "id": "22bea51c-e44f-46c1-9b0e-7bd703d27dce",
+      "name": "Rider Test",
+      "email": "rider@grocery.com",
+      "phone": "9998887777",
+      "isActive": true
+    },
+    {
+      "id": "30b3497e-057c-41a9-8e68-a52358892de2",
+      "name": "Test Rider",
+      "email": "rider_1787581016274@example.com",
+      "phone": "9900960334",
+      "isActive": true
+    },
+    {
+      "id": "60340122-4387-45ea-b876-7a75c9e2e2b2",
+      "name": "Test Rider",
+      "email": "rider_1787581238778@example.com",
+      "phone": "9900891673",
       "isActive": true
     }
   ]

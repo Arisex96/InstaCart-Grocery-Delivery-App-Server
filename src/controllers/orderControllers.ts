@@ -142,7 +142,7 @@ export const createOrder = async (req: Request, res: Response) => {
 //GET api/orders
 
 export const getUserOrders = async (req: Request, res: Response) => {
-  const { status } = req.query;
+  const { status, limit } = req.query;
 
   const where: any = {
     userId: req.user!.id,
@@ -158,6 +158,8 @@ export const getUserOrders = async (req: Request, res: Response) => {
     where.status = status;
   }
 
+  const take = limit ? Math.min(Number(limit), 50) : undefined;
+
   const orders = await prisma.order.findMany({
     where,
     include: {
@@ -172,6 +174,7 @@ export const getUserOrders = async (req: Request, res: Response) => {
     orderBy: {
       createdAt: "desc",
     },
+    ...(take ? { take } : {}),
   });
 
   res.json(orders);
@@ -364,5 +367,246 @@ export const getOrderLocation = async (req: Request, res: Response) => {
   res.json({
     liveLocation: order.liveLocation,
     status: order.status,
+  });
+};
+
+// ============================================================
+// AI Assistant Endpoints
+// ============================================================
+
+//GET /api/orders/:id/status
+
+export const getOrderStatusOnly = async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const order = await prisma.order.findUnique({
+    where: { id: id as string, userId: req.user!.id },
+    select: { id: true, status: true, createdAt: true, updatedAt: true },
+  });
+
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  res.json({ success: true, ...order });
+};
+
+//GET /api/orders/:id/history
+
+export const getOrderHistory = async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const order = await prisma.order.findUnique({
+    where: { id: id as string, userId: req.user!.id },
+    select: {
+      id: true,
+      status: true,
+      statusHistory: true,
+      createdAt: true,
+    },
+  });
+
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  res.json({
+    success: true,
+    orderId: order.id,
+    currentStatus: order.status,
+    history: order.statusHistory,
+    placedAt: order.createdAt,
+  });
+};
+
+//GET /api/orders/frequently-purchased
+
+export const getFrequentlyPurchased = async (req: Request, res: Response) => {
+  const { limit } = req.query;
+  const take = limit ? Math.min(Number(limit), 30) : 10;
+
+  const orders = await prisma.order.findMany({
+    where: { userId: req.user!.id },
+    select: { items: true },
+    orderBy: { createdAt: "desc" },
+  });
+
+  // Aggregate purchase frequency from order items
+  const frequency: Record<
+    string,
+    { productId: string; name: string; count: number; image?: string }
+  > = {};
+
+  for (const order of orders) {
+    const items = order.items as any[];
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      const pid = item.product || item.productId;
+      if (!pid) continue;
+      if (!frequency[pid]) {
+        frequency[pid] = {
+          productId: pid,
+          name: item.name || "Unknown",
+          count: 0,
+          image: item.image,
+        };
+      }
+      frequency[pid].count += item.quantity || 1;
+    }
+  }
+
+  const sorted = Object.values(frequency)
+    .sort((a, b) => b.count - a.count)
+    .slice(0, take);
+
+  // Enrich with current price/stock from database
+  const productIds = sorted.map((s) => s.productId);
+  const currentProducts = await prisma.product.findMany({
+    where: { id: { in: productIds } },
+    select: { id: true, name: true, price: true, stock: true, image: true },
+  });
+  const currentMap = new Map(currentProducts.map((p) => [p.id, p]));
+
+  const enriched = sorted.map((s) => {
+    const current = currentMap.get(s.productId);
+    return {
+      productId: s.productId,
+      name: current?.name || s.name,
+      purchaseCount: s.count,
+      currentPrice: current?.price ?? null,
+      currentStock: current?.stock ?? null,
+      inStock: (current?.stock ?? 0) > 0,
+      image: current?.image || s.image,
+    };
+  });
+
+  res.json({ success: true, products: enriched });
+};
+
+//GET /api/orders/recently-purchased
+
+export const getRecentlyPurchased = async (req: Request, res: Response) => {
+  const { limit } = req.query;
+  const ordersToExamine = limit ? Math.min(Number(limit), 10) : 3;
+
+  const orders = await prisma.order.findMany({
+    where: { userId: req.user!.id },
+    select: { items: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+    take: ordersToExamine,
+  });
+
+  const seen = new Set<string>();
+  const products: Array<{
+    productId: string;
+    name: string;
+    quantity: number;
+    image?: string;
+    orderedAt: Date;
+  }> = [];
+
+  for (const order of orders) {
+    const items = order.items as any[];
+    if (!Array.isArray(items)) continue;
+    for (const item of items) {
+      const pid = item.product || item.productId;
+      if (!pid || seen.has(pid)) continue;
+      seen.add(pid);
+      products.push({
+        productId: pid,
+        name: item.name || "Unknown",
+        quantity: item.quantity || 1,
+        image: item.image,
+        orderedAt: order.createdAt,
+      });
+    }
+  }
+
+  res.json({ success: true, products });
+};
+
+//GET /api/orders/:id/delivery
+
+export const getDeliveryInfo = async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const order = await prisma.order.findUnique({
+    where: { id: id as string, userId: req.user!.id },
+    select: {
+      id: true,
+      status: true,
+      liveLocation: true,
+      deliveryPartner: {
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          vehicleType: true,
+          avatar: true,
+        },
+      },
+    },
+  });
+
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  res.json({
+    success: true,
+    orderId: order.id,
+    status: order.status,
+    deliveryPartner: order.deliveryPartner,
+    liveLocation: order.liveLocation,
+    hasDeliveryPartner: !!order.deliveryPartner,
+  });
+};
+
+//GET /api/orders/:id/eta
+
+export const getDeliveryEta = async (req: Request, res: Response) => {
+  const { id } = req.params;
+
+  const order = await prisma.order.findUnique({
+    where: { id: id as string, userId: req.user!.id },
+    select: { id: true, status: true, createdAt: true },
+  });
+
+  if (!order) {
+    return res.status(404).json({ message: "Order not found" });
+  }
+
+  // Simple status-based ETA estimation
+  // Replace with a real routing/ETA service in production
+  const statusEtaMinutes: Record<string, number> = {
+    Placed: 45,
+    Confirmed: 40,
+    Assigned: 35,
+    Packed: 25,
+    "Out for Delivery": 15,
+    Delivered: 0,
+    Cancelled: 0,
+  };
+
+  const estimatedMinutes = statusEtaMinutes[order.status] ?? 60;
+  let estimatedDeliveryTime: string | null = null;
+
+  if (estimatedMinutes > 0) {
+    const eta = new Date(Date.now() + estimatedMinutes * 60 * 1000);
+    estimatedDeliveryTime = eta.toISOString();
+  }
+
+  res.json({
+    success: true,
+    orderId: order.id,
+    status: order.status,
+    estimatedMinutesRemaining: estimatedMinutes,
+    estimatedDeliveryTime,
+    note:
+      order.status === "Delivered"
+        ? "This order has already been delivered."
+        : order.status === "Cancelled"
+          ? "This order has been cancelled."
+          : `Approximate ETA: ${estimatedMinutes} minutes from now.`,
   });
 };

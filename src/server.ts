@@ -11,6 +11,8 @@ import { serve } from "inngest/express";
 import { inngest, functions } from "./inngest/inngest.js";
 import adminRouter from "./routes/adminRoutes.js";
 import deliveryPartnerRouter from "./routes/deliveryPartnerRoute.js";
+import cartRouter from "./routes/cartRoutes.js";
+import aiAssistantRouter from "./routes/aiAssistantRoutes.js";
 
 dotenv.config();
 
@@ -58,6 +60,8 @@ app.use("/api/orders", orderRouter);
 app.use("/api/addresses", addressRouter);
 app.use("/api/admin", adminRouter);
 app.use("/api/delivery", deliveryPartnerRouter);
+app.use("/api/cart", cartRouter);
+app.use("/api/ai", aiAssistantRouter);
 
 app.use("/api/inngest", serve({ client: inngest, functions }));
 
