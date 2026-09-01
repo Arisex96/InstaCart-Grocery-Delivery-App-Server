@@ -11,6 +11,7 @@ import {
   getOrders,
   searchDeals,
   searchReviews,
+  getProductCatalog,
 } from "../controllers/aiAssistantController.js";
 
 const aiAssistantRouter = express.Router();
@@ -29,5 +30,6 @@ aiAssistantRouter.post("/cart/modify", modifyCart);
 aiAssistantRouter.post("/orders/get", getOrders);
 aiAssistantRouter.post("/deals/search", searchDeals);
 aiAssistantRouter.post("/reviews/search", searchReviews);
+aiAssistantRouter.get("/products/catalog", getProductCatalog);
 
 export default aiAssistantRouter;

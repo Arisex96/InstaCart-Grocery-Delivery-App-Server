@@ -598,3 +598,21 @@ export const searchReviews = async (req: Request, res: Response) => {
     })),
   });
 };
+
+/**
+ * getProductCatalog() -> Returns ALL products with static fields only.
+ * Used by the Python RAG service to build product embeddings.
+ * Does NOT include price/stock (those are live data fetched via tools).
+ */
+export const getProductCatalog = async (req: Request, res: Response) => {
+  const products = await prisma.product.findMany({
+    select: {
+      id: true,
+      name: true,
+      category: true,
+      description: true,
+    },
+  });
+
+  res.json({ success: true, products });
+};
